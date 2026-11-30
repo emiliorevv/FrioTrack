@@ -7,10 +7,12 @@ import type {
   EstadoLote,
   FiltrosLotes,
   Health,
+  Incidente,
   Lote,
   LoteCreacion,
   Kpis,
   Lectura,
+  PasoIncidente,
   Sensor,
   SensorConToken,
   UltimaLectura,
@@ -453,6 +455,106 @@ function normalizarAlertaSeguridad(valor: unknown): AlertaSeguridad | null {
     ...(typeof descripcion === 'string' && descripcion.trim()
       ? { descripcion }
       : {}),
+  }
+}
+
+/**
+ * Incidentes del playbook SOAR con su línea de tiempo. Igual que las alertas
+ * SIEM, una respuesta que no es arreglo lanza para conservar la lista anterior.
+ */
+export async function obtenerIncidentes(
+  senal?: AbortSignal,
+): Promise<Incidente[]> {
+  const datos = await pedir<unknown>('/seguridad/incidentes', { signal: senal })
+
+  if (!Array.isArray(datos)) {
+    throw new Error(
+      'La API devolvió un formato inesperado para los incidentes.',
+    )
+  }
+
+  return datos
+    .map(normalizarIncidente)
+    .filter((incidente): incidente is Incidente => incidente !== null)
+}
+
+/** Atiende y cierra un incidente; el backend responde 409 si ya estaba cerrado. */
+export async function atenderIncidente(
+  id: number,
+  nota?: string,
+): Promise<Incidente> {
+  const datos = await pedir<unknown>(`/seguridad/incidentes/${id}/atender`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nota: nota ?? null }),
+  })
+
+  const incidente = normalizarIncidente(datos)
+  if (!incidente) {
+    throw new Error('La API devolvió un incidente inválido.')
+  }
+  return incidente
+}
+
+function normalizarPaso(valor: unknown): PasoIncidente | null {
+  if (!esObjeto(valor)) {
+    return null
+  }
+  const { orden, paso, estado, detalle, ts } = valor
+  if (
+    typeof orden !== 'number' ||
+    typeof paso !== 'string' ||
+    typeof estado !== 'string' ||
+    typeof detalle !== 'string'
+  ) {
+    return null
+  }
+  return {
+    orden,
+    paso,
+    estado,
+    detalle,
+    ts: typeof ts === 'string' ? ts : null,
+  }
+}
+
+function normalizarIncidente(valor: unknown): Incidente | null {
+  if (!esObjeto(valor)) {
+    return null
+  }
+  const {
+    id,
+    playbook,
+    estado,
+    abierto_en: abiertoEn,
+    cerrado_en: cerradoEn,
+    cerrado_por: cerradoPor,
+    alerta,
+    pasos,
+  } = valor
+  const alertaNormalizada = normalizarAlertaSeguridad(alerta)
+  if (
+    typeof id !== 'number' ||
+    typeof playbook !== 'string' ||
+    typeof estado !== 'string' ||
+    typeof abiertoEn !== 'string' ||
+    !alertaNormalizada ||
+    !Array.isArray(pasos)
+  ) {
+    return null
+  }
+  return {
+    id,
+    playbook,
+    estado,
+    abierto_en: abiertoEn,
+    cerrado_en: typeof cerradoEn === 'string' ? cerradoEn : null,
+    cerrado_por: typeof cerradoPor === 'string' ? cerradoPor : null,
+    alerta: alertaNormalizada,
+    pasos: pasos
+      .map(normalizarPaso)
+      .filter((paso): paso is PasoIncidente => paso !== null)
+      .sort((a, b) => a.orden - b.orden),
   }
 }
 

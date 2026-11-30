@@ -11,6 +11,7 @@ import { KpiStrip } from './components/KpiStrip'
 import { NotificationToast } from './components/NotificationToast'
 import { OnboardingBanner } from './components/OnboardingBanner'
 import { PanelDemo } from './components/PanelDemo'
+import { Incidentes } from './components/Incidentes'
 import { SecurityPanel } from './components/SecurityPanel'
 import { TiempoRelativo } from './components/TiempoRelativo'
 import { useDashboard } from './hooks/useDashboard'
@@ -246,6 +247,8 @@ function App({ usuario, rol, esDemo = false, onLogout }: AppProps) {
               cargado={alertasCargadas}
               error={errorAlertasSeguridad}
             />
+
+            <Incidentes puedeAtender={puedeAtenderAlertas(rol)} />
           </>
         )}
       </main>
