@@ -183,6 +183,10 @@ export interface Lote {
   estado: EstadoLote
   /** ISO 8601 cuando el lote pasó a merma. */
   merma_en: string | null
+  /** Envío de la merma al ERP (ADR-0012): `pendiente`, `enviado` o `error`. */
+  erp_estado?: string | null
+  /** Folio de la orden de compra en el ERP, por ejemplo `OC-00001`. */
+  erp_referencia?: string | null
 }
 
 /** Body de `POST /lotes` y del `PATCH` de inventario. */

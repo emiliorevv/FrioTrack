@@ -732,3 +732,46 @@ describe('Inventario', () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe('Inventario: envío de la merma al ERP', () => {
+  beforeEach(() => {
+    vi.mocked(obtenerLotes).mockReset()
+  })
+
+  it('muestra el folio de la orden de compra de una merma enviada', async () => {
+    vi.mocked(obtenerLotes).mockResolvedValue([
+      {
+        id: 40,
+        producto: 'Huachinango',
+        camara_id: 1,
+        cantidad: 8.5,
+        unidad: 'kg',
+        costo_total_mxn: 1530,
+        caducidad: '2026-12-05',
+        estado: 'merma',
+        merma_en: '2026-12-02T19:10:00.000Z',
+        erp_estado: 'enviado',
+        erp_referencia: 'OC-00001',
+      },
+      {
+        id: 41,
+        producto: 'Camarón',
+        camara_id: 1,
+        cantidad: 2,
+        unidad: 'kg',
+        costo_total_mxn: 700,
+        caducidad: '2026-12-05',
+        estado: 'merma',
+        merma_en: '2026-12-02T19:11:00.000Z',
+        erp_estado: 'error',
+      },
+    ])
+
+    renderizar()
+
+    expect(
+      await screen.findByText('Orden de compra OC-00001'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Reintentando el envío')).toBeInTheDocument()
+  })
+})

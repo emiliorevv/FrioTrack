@@ -144,3 +144,17 @@ export function esTiempoReglaSingular(segundos: number): boolean {
   }
   return medirTiempoRegla(segundos).valor === 1
 }
+
+/** Estado del envío de la merma al ERP simulado (ADR-0012). */
+export function textoErp(
+  estado: string,
+  referencia: string | null | undefined,
+): string {
+  if (estado === 'enviado') {
+    return referencia ? `Orden de compra ${referencia}` : 'Enviado al ERP'
+  }
+  if (estado === 'error') {
+    return 'Reintentando el envío'
+  }
+  return 'Enviando al ERP…'
+}
