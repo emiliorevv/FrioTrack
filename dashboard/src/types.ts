@@ -200,3 +200,27 @@ export interface FiltrosLotes {
   camara_id?: number
   estado?: EstadoLote
 }
+
+/** Paso del playbook SOAR (ADR-0013). */
+export interface PasoIncidente {
+  orden: number
+  /** `contener`, `evidencia`, `notificar`, `atencion` o `cierre`. */
+  paso: string
+  /** `ok`, `pendiente` o `fallido`. */
+  estado: string
+  detalle: string
+  ts: string | null
+}
+
+/** Incidente que abre el playbook SOAR por cada alerta de seguridad. */
+export interface Incidente {
+  id: number
+  playbook: string
+  /** `abierto` o `cerrado`. */
+  estado: string
+  abierto_en: string
+  cerrado_en: string | null
+  cerrado_por: string | null
+  alerta: AlertaSeguridad
+  pasos: PasoIncidente[]
+}
