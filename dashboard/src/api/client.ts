@@ -771,6 +771,8 @@ function normalizarLote(valor: unknown): Lote | null {
     caducidad,
     estado,
     merma_en: mermaEn,
+    erp_estado: erpEstado,
+    erp_referencia: erpReferencia,
   } = valor
 
   if (
@@ -804,6 +806,11 @@ function normalizarLote(valor: unknown): Lote | null {
     caducidad,
     estado,
     merma_en: typeof mermaEn === 'string' ? mermaEn : null,
+    // Solo si la API los manda: un backend sin ERP conserva el lote como antes.
+    ...(typeof erpEstado === 'string' ? { erp_estado: erpEstado } : {}),
+    ...(typeof erpReferencia === 'string'
+      ? { erp_referencia: erpReferencia }
+      : {}),
   }
 }
 

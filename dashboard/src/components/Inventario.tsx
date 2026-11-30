@@ -10,6 +10,7 @@ import { puedeEditarInventario } from '../auth/roles'
 import { mensajeDeError } from '../lib/erroresApi'
 import {
   ETIQUETA_ESTADO_LOTE,
+  textoErp,
   fechaVencida,
   formatearCantidadLote,
   formatearFecha,
@@ -415,6 +416,16 @@ function InventarioBase({
                       <dd>
                         <TiempoRelativo ts={lote.merma_en} />
                       </dd>
+                    </div>
+                  )}
+                  {merma && lote.erp_estado && (
+                    <div
+                      className={
+                        lote.erp_estado === 'error' ? 'is-warn' : undefined
+                      }
+                    >
+                      <dt>ERP</dt>
+                      <dd>{textoErp(lote.erp_estado, lote.erp_referencia)}</dd>
                     </div>
                   )}
                 </dl>
