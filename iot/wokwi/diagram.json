@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "author": "FríoTrack",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-ds18b20", "id": "temp", "top": -120, "left": 180, "attrs": { "temperature": "1.5" } },
+    { "type": "wokwi-resistor", "id": "r_temp", "top": -150, "left": 120, "rotate": 90, "attrs": { "value": "4700" } },
+    { "type": "wokwi-dht22", "id": "hum", "top": -140, "left": 300, "attrs": { "temperature": "2", "humidity": "88" } },
+    { "type": "wokwi-slide-switch", "id": "puerta", "top": 160, "left": 200, "attrs": {} },
+    { "type": "wokwi-led", "id": "led_rojo", "top": 40, "left": 220, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "r_rojo", "top": 90, "left": 200, "attrs": { "value": "220" } },
+    { "type": "wokwi-led", "id": "led_verde", "top": 40, "left": 280, "attrs": { "color": "green" } },
+    { "type": "wokwi-resistor", "id": "r_verde", "top": 90, "left": 260, "attrs": { "value": "220" } },
+    { "type": "wokwi-buzzer", "id": "buzzer", "top": 40, "left": 340, "attrs": { "volume": "0.1" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "temp:VCC", "esp:3V3", "red", [] ],
+    [ "temp:GND", "esp:GND.1", "black", [] ],
+    [ "temp:DQ", "esp:4", "yellow", [] ],
+    [ "r_temp:1", "esp:3V3", "red", [] ],
+    [ "r_temp:2", "temp:DQ", "yellow", [] ],
+
+    [ "hum:VCC", "esp:3V3", "red", [] ],
+    [ "hum:GND", "esp:GND.1", "black", [] ],
+    [ "hum:SDA", "esp:15", "blue", [] ],
+
+    [ "puerta:1", "esp:GND.2", "black", [] ],
+    [ "puerta:2", "esp:18", "orange", [] ],
+
+    [ "led_rojo:A", "r_rojo:1", "red", [] ],
+    [ "r_rojo:2", "esp:21", "red", [] ],
+    [ "led_rojo:C", "esp:GND.2", "black", [] ],
+
+    [ "led_verde:A", "r_verde:1", "green", [] ],
+    [ "r_verde:2", "esp:22", "green", [] ],
+    [ "led_verde:C", "esp:GND.2", "black", [] ],
+
+    [ "buzzer:1", "esp:GND.2", "black", [] ],
+    [ "buzzer:2", "esp:23", "purple", [] ]
+  ],
+  "dependencies": {}
+}
