@@ -9,7 +9,7 @@ El detector del parcial (ADR-0007) ya responde solo: bloquea la IP en fuerza bru
 
 ## Decisión
 Cada alerta de seguridad abre un **incidente** y ejecuta un **playbook** definido en `security/playbooks/`. Cada paso se registra con su hora y resultado en `incidente_pasos`:
-1. Contener: bloquear la IP o revocar el token del sensor, según la regla.
+1. Contener: bloquear la IP, revocar el token del sensor o marcar la lectura, según la regla.
 2. Registrar evidencia: guardar las peticiones que dispararon la regla.
 3. Notificar: SMS o notificación al dueño y al jefe de cocina.
 4. Esperar atención humana: el incidente queda `abierto` hasta que alguien lo atiende en el panel SIEM.
@@ -25,4 +25,5 @@ Cada alerta de seguridad abre un **incidente** y ejecuta un **playbook** definid
 ## Consecuencias
 - Dos tablas nuevas, `incidentes` e `incidente_pasos`, con su migración.
 - El panel SIEM muestra la línea de tiempo de cada incidente.
-- Un paso que falla no detiene los demás; queda marcado como `fallido`.
+- La contención y la apertura del incidente van en la misma transacción: si la contención falla, no queda alerta ni incidente y el siguiente ciclo del detector reintenta. Así un incidente nunca dice "contenido" sin estarlo.
+- Los pasos se definen una sola vez en `backend/app/soar.py`; el detector (psycopg) y la API (SQLAlchemy) los usan igual.
