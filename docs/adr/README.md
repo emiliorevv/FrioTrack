@@ -16,3 +16,6 @@ Plantilla: [0000-plantilla.md](0000-plantilla.md).
 | [0008](0008-notificaciones-sms.md) | Alertas por SMS con Twilio | Aceptado |
 | [0009](0009-cron-cloudflare-worker.md) | Flujo continuo con Cloudflare Worker | Aceptado |
 | [0010](0010-escala-tiempo-demo.md) | Escala de tiempo para la demo | Aceptado |
+| [0011](0011-dispositivo-wokwi.md) | Nodo IoT de cámara simulado con ESP32 en Wokwi | Aceptado |
+| [0012](0012-erp-simulado.md) | ERP simulado aparte con webhook firmado | Aceptado |
+| [0013](0013-playbook-soar.md) | Playbook SOAR con incidentes y línea de tiempo | Aceptado |
