@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -15,12 +16,15 @@ from app.config import get_settings
 from app.core.auth import DuenoOjefe, RestauranteId, get_current_user
 from app.db.base import utcnow
 from app.db.models import Camara, Lectura, Lote
-from app.db.session import get_db
+from app.db.session import SessionLocal, get_db, get_engine
 from app.erp import reglas
 from app.routers.camaras import camara_del_restaurante
 from app.schemas.lotes import LoteActualizacion, LoteCreacion
 from app.schemas.operacion import lote_salida
 from app.schemas.utils import errores_de_validacion
+from app.services.erp_sync import marcar_pendiente, sincronizar_mermas
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api",
@@ -277,6 +281,7 @@ def marcar_merma(
     db: Db,
     restaurante_id: RestauranteId,
     usuario: DuenoOjefe,
+    tareas: BackgroundTasks,
 ) -> dict[str, Any]:
     """Registra una pérdida manual conservando el lote en el historial.
 
@@ -289,6 +294,19 @@ def marcar_merma(
         camara = db.get(Camara, lote.camara_id)
         lote.estado = "merma"
         lote.merma_en = utcnow()
+        marcar_pendiente(lote)
         _recalcular_estado_camara(db, camara)
         db.commit()
+        if lote.erp_estado is not None:
+            # Se manda al ERP después de responder; si falla, el tick reintenta.
+            tareas.add_task(_sincronizar_erp)
     return lote_salida(lote).model_dump()
+
+
+def _sincronizar_erp() -> None:
+    """Corre el outbox de mermas con su propia sesión, fuera de la petición."""
+    try:
+        with SessionLocal(bind=get_engine()) as session:
+            sincronizar_mermas(session)
+    except Exception:
+        logger.exception("Falló el envío de mermas al ERP; el tick lo reintenta")

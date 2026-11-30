@@ -293,6 +293,8 @@ Body parcial con cualquiera de `producto`, `camara_id`, `cantidad`, `unidad`, `c
 #### `POST /lotes/{id}/merma`
 Sin body. Marca `estado: "merma"` y `merma_en` con la hora del servidor. Es la vía para registrar una pérdida manual sin borrar el lote. Es idempotente: si ya estaba en merma conserva la fecha original y devuelve el mismo objeto. Respuesta `200` con el lote.
 
+Si la integración con el ERP está prendida (`ERP_URL` y `ERP_WEBHOOK_SECRET`, ADR-0012), el lote queda con `erp_estado: "pendiente"` y se manda al ERP simulado después de responder. Todos los lotes traen `erp_estado` (`pendiente`, `enviado`, `error` o `null`) y `erp_referencia` (el folio de la orden de compra, por ejemplo `OC-00001`, o `null`). Una merma por telemetría se manda en el siguiente tick del cron, que también reintenta las que fallaron.
+
 ### Demo
 
 Los endpoints de simulación solo existen cuando `DEMO_HABILITADA=1`: con el flag apagado el router no se registra y cualquier llamada responde **404** sin pedir autenticación. Con el flag encendido, la petición debe pertenecer al restaurante demo (id 1); otro tenant recibe **404**. Requieren el JWT de usuario (como el resto de consultas) y solo los roles `dueno` y `jefe_cocina` pueden usarlos; otro rol recibe **403**. Con `AUTH_REQUERIDA=0` (local y pruebas) se aceptan sobre el tenant demo. Nunca se exponen tokens de sensor: el backend usa directamente el sensor activo de la cámara.

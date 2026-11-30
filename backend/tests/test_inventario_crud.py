@@ -295,6 +295,8 @@ def test_crear_lote_201_con_shape_y_tenant():
         "caducidad": "2026-11-20",
         "estado": "ok",
         "merma_en": None,
+        "erp_estado": None,
+        "erp_referencia": None,
     }
     lote = sesion.lotes[1]
     assert lote.estado == "ok"

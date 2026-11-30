@@ -51,6 +51,14 @@ class Settings(BaseSettings):
     twilio_from: str = ""
     telefono_jefe: str = ""
     dashboard_url: str = "http://localhost:5173"
+    # Mini ERP simulado (ADR-0012). Sin URL o sin secreto la integración se apaga
+    # y las mermas no se envían.
+    erp_url: str = ""
+    erp_webhook_secret: str = ""
+
+    def erp_habilitado(self) -> bool:
+        """La integración con el ERP necesita URL y secreto del webhook."""
+        return bool(self.erp_url.strip() and self.erp_webhook_secret.strip())
 
     def es_produccion(self) -> bool:
         """Detecta producción aunque falte ENTORNO: Render define RENDER=true."""

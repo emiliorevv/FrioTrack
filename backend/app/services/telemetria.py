@@ -24,6 +24,7 @@ from app.realtime.bus import bus
 from app.schemas.operacion import alerta_salida, lote_salida
 from app.schemas.telemetria import TelemetriaIn
 from app.schemas.utils import iso
+from app.services.erp_sync import marcar_pendiente
 from app.services.notificaciones import notificar_cambios
 
 logger = logging.getLogger(__name__)
@@ -239,6 +240,8 @@ def procesar_lectura(
     for lote in resultado.lotes_a_merma:
         lote.estado = "merma"
         lote.merma_en = ahora
+        # El tick del cron lo manda al ERP en menos de un minuto (ADR-0012).
+        marcar_pendiente(lote)
 
     camara.estado = reglas.estado_camara(
         en_rango=en_rango,
