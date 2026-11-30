@@ -7,8 +7,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from app import soar
 from app.core.auth import RestauranteId, get_current_user, require_rol
 from app.db.base import utcnow
 from app.db.models import (
@@ -16,6 +17,7 @@ from app.db.models import (
     Alerta,
     AlertaSeguridad,
     Camara,
+    Incidente,
     Restaurante,
     Usuario,
 )
@@ -25,10 +27,13 @@ from app.routers.camaras import camara_del_restaurante
 from app.schemas.operacion import (
     AlertaSalida,
     AlertaSeguridadSalida,
+    IncidenteSalida,
     KpisSalida,
     alerta_salida,
     alerta_seguridad_salida,
+    incidente_salida,
 )
+from app.services.incidentes import atender_incidente
 from app.services.kpis import calcular_kpis
 
 router = APIRouter(prefix="/api", tags=["operacion"], dependencies=[Depends(get_current_user)])
@@ -164,10 +169,7 @@ def listar_alertas_seguridad(
     filtrar usuarios, IPs y detalles de un tenant a otro. Se aislará cuando el
     detector sea tenant-aware.
     """
-    if restaurante_id != RESTAURANTE_DEMO_ID:
-        return []
-    total_restaurantes = db.scalar(select(func.count()).select_from(Restaurante))
-    if total_restaurantes != 1:
+    if not _siem_visible(db, restaurante_id):
         return []
     filas = db.scalars(
         select(AlertaSeguridad)
@@ -175,3 +177,61 @@ def listar_alertas_seguridad(
         .limit(20)
     ).all()
     return [alerta_seguridad_salida(fila) for fila in filas]
+
+
+def _siem_visible(db: Session, restaurante_id: int) -> bool:
+    """Si el restaurante puede ver el feed del SIEM (ver `listar_alertas_seguridad`)."""
+    if restaurante_id != RESTAURANTE_DEMO_ID:
+        return False
+    total_restaurantes = db.scalar(select(func.count()).select_from(Restaurante))
+    return total_restaurantes == 1
+
+
+@router.get("/seguridad/incidentes", response_model=list[IncidenteSalida])
+def listar_incidentes(
+    db: SesionDb,
+    restaurante_id: RestauranteId,
+) -> list[IncidenteSalida]:
+    """Últimos 20 incidentes del playbook SOAR con su línea de tiempo (ADR-0013).
+
+    Sigue la misma regla de visibilidad que `GET /seguridad/alertas`.
+    """
+    if not _siem_visible(db, restaurante_id):
+        return []
+    filas = db.scalars(
+        select(Incidente)
+        .options(selectinload(Incidente.pasos), selectinload(Incidente.alerta))
+        .order_by(Incidente.abierto_en.desc(), Incidente.id.desc())
+        .limit(20)
+    ).all()
+    return [incidente_salida(fila) for fila in filas]
+
+
+@router.post("/seguridad/incidentes/{incidente_id}/atender", response_model=IncidenteSalida)
+def atender_incidente_seguridad(
+    incidente_id: int,
+    entrada: AtenderEntrada,
+    db: SesionDb,
+    usuario: JefeCocina,
+    restaurante_id: RestauranteId,
+) -> IncidenteSalida:
+    """Completa los pasos de atención y cierre del playbook.
+
+    Solo `jefe_cocina` o `dueno` con la autenticación activa. Un incidente que
+    el restaurante no puede ver responde 404, igual que uno inexistente, y uno
+    ya cerrado responde 409.
+    """
+    incidente = db.get(Incidente, incidente_id) if _siem_visible(db, restaurante_id) else None
+    if incidente is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Incidente no encontrado"
+        )
+    if incidente.estado == soar.INCIDENTE_CERRADO:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="El incidente ya está cerrado"
+        )
+    # Sin JWT (AUTH_REQUERIDA=0) se atribuye al usuario `jefe` de la demo.
+    nombre = usuario.usuario if usuario is not None else "jefe"
+    atender_incidente(incidente, nombre, entrada.nota, utcnow())
+    db.commit()
+    return incidente_salida(incidente)

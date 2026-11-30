@@ -184,6 +184,30 @@ Una fila por petición, con exactamente los campos del formato de logs del [cont
 
 La API revisa esta tabla al inicio de cada petición: si la IP está bloqueada y `hasta` no ha pasado, responde `403` sin procesar nada (y lo registra en `logs_acceso`).
 
+### `incidentes`
+Uno por alerta de seguridad, abierto por el playbook SOAR (ADR-0013). Lo escribe el detector, o `POST /demo/ataque` en la demo.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `serial` PK | |
+| `alerta_id` | `int` FK → `alertas_seguridad.id`, único | Se borra con la alerta |
+| `playbook` | `text` | `respuesta-incidente-v1` |
+| `estado` | `text` | `abierto` o `cerrado` |
+| `abierto_en` | `timestamptz` | |
+| `cerrado_en` | `timestamptz` null | |
+| `cerrado_por` | `text` null | Login de quien lo atendió |
+
+### `incidente_pasos`
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | `serial` PK | |
+| `incidente_id` | `int` FK → `incidentes.id`, índice | |
+| `orden` | `int` | 1 a 5 |
+| `paso` | `text` | `contener`, `evidencia`, `notificar`, `atencion`, `cierre` |
+| `estado` | `text` | `ok`, `pendiente` o `fallido` |
+| `detalle` | `text` | Qué se hizo, en una línea |
+| `ts` | `timestamptz` null | Null mientras está pendiente |
+
 ## Datos iniciales (seed)
 
 El backend crea las tablas y carga esto si la base está vacía:
