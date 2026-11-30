@@ -14,6 +14,7 @@ from app.db.models import (
     RESTAURANTE_DEMO_ID,
     AlertaSeguridad,
     Camara,
+    Incidente,
     IpBloqueada,
     Sensor,
     Usuario,
@@ -561,9 +562,24 @@ def test_ataque_inserta_una_alerta_simulada_y_regresa_201():
     assert cuerpo["detalle"]["intentos"] >= 10
     assert set(cuerpo["detalle"]["rutas"]) == {"/api/auth/login", "/api/telemetria"}
 
-    assert len(sesion.agregados) == 1
-    assert isinstance(sesion.agregados[0], AlertaSeguridad)
+    assert len(sesion.agregados) == 2
+    alerta, incidente = sesion.agregados
+    assert isinstance(alerta, AlertaSeguridad)
     assert not any(isinstance(fila, IpBloqueada) for fila in sesion.agregados)
+
+    # El playbook SOAR abre el incidente con la contención marcada como simulada.
+    assert isinstance(incidente, Incidente)
+    assert incidente.alerta is alerta
+    assert incidente.estado == "abierto"
+    assert [paso.paso for paso in incidente.pasos] == [
+        "contener",
+        "evidencia",
+        "notificar",
+        "atencion",
+        "cierre",
+    ]
+    assert incidente.pasos[0].detalle.startswith("Simulado en la demo")
+    assert [paso.estado for paso in incidente.pasos][-2:] == ["pendiente", "pendiente"]
 
 
 # --- Seed -------------------------------------------------------------------

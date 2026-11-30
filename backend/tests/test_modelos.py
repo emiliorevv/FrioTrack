@@ -20,6 +20,8 @@ TABLAS_ESPERADAS = {
     "logs_acceso",
     "alertas_seguridad",
     "ips_bloqueadas",
+    "incidentes",
+    "incidente_pasos",
 }
 
 
@@ -28,7 +30,7 @@ def _ddl(tabla: Table) -> str:
     return str(CreateTable(tabla).compile(dialect=dialecto_postgres()))
 
 
-def test_metadata_tiene_las_diez_tablas():
+def test_metadata_tiene_las_doce_tablas():
     assert set(Base.metadata.tables) == TABLAS_ESPERADAS
 
 

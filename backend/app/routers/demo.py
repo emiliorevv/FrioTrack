@@ -37,6 +37,7 @@ from app.routers.camaras import camara_del_restaurante
 from app.schemas.demo import CamaraDemoEntrada, SimulacionOut
 from app.schemas.operacion import AlertaSeguridadSalida, alerta_seguridad_salida
 from app.schemas.telemetria import TelemetriaIn
+from app.services.incidentes import abrir_incidente
 from app.services.telemetria import procesar_lectura
 from app.services.tick import ids_camaras_demo
 
@@ -498,12 +499,17 @@ def simular_puerta(
 
 @router.post("/ataque", response_model=AlertaSeguridadSalida, status_code=status.HTTP_201_CREATED)
 def simular_ataque(db: Db) -> AlertaSeguridadSalida:
-    """Inserta un hallazgo SIEM simulado de fuerza bruta; no bloquea ninguna IP."""
+    """Inserta un hallazgo SIEM simulado de fuerza bruta; no bloquea ninguna IP.
+
+    También abre su incidente con los pasos del playbook SOAR (ADR-0013); la
+    contención queda marcada como simulada.
+    """
+    ahora = utcnow()
     alerta = AlertaSeguridad(
         regla_id=REGLA_FUERZA_BRUTA_ID,
         regla=REGLA_FUERZA_BRUTA,
         severidad="high",
-        ts=utcnow(),
+        ts=ahora,
         ip_origen=IP_ATAQUE,
         detalle={
             "clave": f"ip:{IP_ATAQUE}",
@@ -515,6 +521,7 @@ def simular_ataque(db: Db) -> AlertaSeguridadSalida:
         accion="bloquear_ip",
     )
     db.add(alerta)
+    db.add(abrir_incidente(alerta, ahora))
     db.commit()
     return alerta_seguridad_salida(alerta)
 

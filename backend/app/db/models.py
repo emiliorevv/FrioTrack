@@ -219,3 +219,45 @@ class IpBloqueada(Base):
     ip: Mapped[str] = mapped_column(Text, primary_key=True)
     hasta: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     motivo: Mapped[str] = mapped_column(Text)
+
+
+class Incidente(Base):
+    """Incidente que abre el playbook SOAR por cada alerta de seguridad (ADR-0013)."""
+
+    __tablename__ = "incidentes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alerta_id: Mapped[int] = mapped_column(
+        ForeignKey("alertas_seguridad.id", ondelete="CASCADE"), unique=True
+    )
+    playbook: Mapped[str] = mapped_column(Text)
+    estado: Mapped[str] = mapped_column(Text, default="abierto")
+    abierto_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    cerrado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Login de quien lo atendió; texto y no FK para que sobreviva a la baja del usuario.
+    cerrado_por: Mapped[str | None] = mapped_column(Text)
+
+    alerta: Mapped[AlertaSeguridad] = relationship()
+    pasos: Mapped[list[IncidentePaso]] = relationship(
+        back_populates="incidente",
+        order_by="IncidentePaso.orden",
+        cascade="all, delete-orphan",
+    )
+
+
+class IncidentePaso(Base):
+    """Un paso del playbook con su resultado y la hora en que se ejecutó."""
+
+    __tablename__ = "incidente_pasos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    incidente_id: Mapped[int] = mapped_column(
+        ForeignKey("incidentes.id", ondelete="CASCADE"), index=True
+    )
+    orden: Mapped[int] = mapped_column(Integer)
+    paso: Mapped[str] = mapped_column(Text)
+    estado: Mapped[str] = mapped_column(Text)
+    detalle: Mapped[str] = mapped_column(Text)
+    ts: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    incidente: Mapped[Incidente] = relationship(back_populates="pasos")

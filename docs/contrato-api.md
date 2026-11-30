@@ -97,6 +97,33 @@ Sin autenticación. Regresa `{ "ok": true, "escala_tiempo": 30 }`. Sirve para de
 #### `GET /seguridad/alertas`
 Usuario con cualquier rol. Lista las últimas 20 filas de `alertas_seguridad` para mostrarlas en el dashboard durante la demo del SIEM. El SIEM es global y todavía no guarda el restaurante de cada hallazgo: mientras exista **un solo** restaurante (la demo), el demo ve el feed; en cuanto hay un segundo restaurante todos reciben `[]` hasta que el detector se aísle por restaurante.
 
+#### `GET /seguridad/incidentes`
+Usuario con cualquier rol, con la misma regla de visibilidad que `GET /seguridad/alertas`. Lista los últimos 20 incidentes del playbook SOAR (ADR-0013), del más reciente al más antiguo, con su alerta y la línea de tiempo de sus pasos:
+
+```json
+{
+  "id": 4,
+  "playbook": "respuesta-incidente-v1",
+  "estado": "abierto",
+  "abierto_en": "2026-12-02T19:05:00+00:00",
+  "cerrado_en": null,
+  "cerrado_por": null,
+  "alerta": { "id": 7, "regla": "Fuerza bruta de credenciales en la API", "...": "igual que GET /seguridad/alertas" },
+  "pasos": [
+    { "orden": 1, "paso": "contener", "estado": "ok", "detalle": "IP 203.0.113.66 bloqueada 60 min en la API", "ts": "2026-12-02T19:05:00+00:00" },
+    { "orden": 2, "paso": "evidencia", "estado": "ok", "detalle": "12 intentos fallidos en 300 s; rutas: /api/auth/login", "ts": "2026-12-02T19:05:00+00:00" },
+    { "orden": 3, "paso": "notificar", "estado": "ok", "detalle": "Aviso en el panel SIEM del dashboard (SMS al responsable en producción)", "ts": "2026-12-02T19:05:00+00:00" },
+    { "orden": 4, "paso": "atencion", "estado": "pendiente", "detalle": "Esperando a que el dueño o el jefe de cocina lo atienda", "ts": null },
+    { "orden": 5, "paso": "cierre", "estado": "pendiente", "detalle": "Se cierra al atenderlo", "ts": null }
+  ]
+}
+```
+
+`estado` del incidente: `abierto` o `cerrado`. `estado` de un paso: `ok`, `pendiente` o `fallido`.
+
+#### `POST /seguridad/incidentes/{id}/atender`
+Roles `jefe_cocina` o `dueno`. Body opcional `{ "nota": "..." }`. Completa los pasos `atencion` y `cierre` y cierra el incidente; responde `200` con el incidente. `404` si no existe o el restaurante no puede verlo, `409` si ya estaba cerrado.
+
 ### Consulta
 
 Todas las consultas devuelven solo filas del restaurante del JWT (o del restaurante demo con `AUTH_REQUERIDA=0`). Pedir por ID un recurso de otro restaurante responde `404`, igual que uno inexistente.
@@ -306,7 +333,7 @@ Sin body. Inserta una `AlertaSeguridad` simulada de la regla real de fuerza brut
 }
 ```
 
-`201` con el shape de `GET /seguridad/alertas`. **No** bloquea ninguna IP real: solo inserta el hallazgo para la demo del SIEM.
+`201` con el shape de `GET /seguridad/alertas`. **No** bloquea ninguna IP real: inserta el hallazgo y abre su incidente del playbook SOAR, con el paso `contener` marcado como simulado.
 
 #### `POST /demo/recuperar`
 Sin body. Cancela las simulaciones de `falla`/`puerta` en curso, espera a que terminen y manda una lectura normal al centro del rango de cada cámara demo para cerrar alertas y volver a `en_rango`. Respuesta `202`:

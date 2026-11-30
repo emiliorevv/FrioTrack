@@ -469,7 +469,12 @@ class _CursorFalso:
 
     def execute(self, sql: str, parametros: Sequence[object] = ()) -> None:
         self._conexion.consultas.append(sql)
-        self._filas = [(False,)] if "EXISTS" in sql else []
+        if "EXISTS" in sql:
+            self._filas = [(False,)]
+        elif "RETURNING" in sql:
+            self._filas = [(1,)]
+        else:
+            self._filas = []
 
     def fetchall(self) -> list[tuple[object, ...]]:
         return self._filas
@@ -541,6 +546,7 @@ class RepositorioFalso:
         self.sensores_desactivados: list[str] = []
         self.lecturas_marcadas: list[int] = []
         self.fallar_accion: str | None = None
+        self.incidentes: list[tuple[int, list[object], datetime]] = []
 
     def logs_desde(self, desde: datetime) -> list[FilaLog]:
         return [fila for fila in self.logs if fila.ts >= desde]
@@ -566,6 +572,7 @@ class RepositorioFalso:
             dict(self.bloqueos),
             list(self.sensores_desactivados),
             list(self.lecturas_marcadas),
+            list(self.incidentes),
         )
         try:
             yield
@@ -574,10 +581,17 @@ class RepositorioFalso:
             self.bloqueos = dict(estado[1])
             self.sensores_desactivados = list(estado[2])
             self.lecturas_marcadas = list(estado[3])
+            self.incidentes = list(estado[4])
             raise
 
-    def registrar_alerta(self, hallazgo: Hallazgo, ahora: datetime) -> None:
+    def registrar_alerta(self, hallazgo: Hallazgo, ahora: datetime) -> int:
         self.alertas.append((hallazgo, ahora))
+        return len(self.alertas)
+
+    def registrar_incidente(
+        self, alerta_id: int, pasos: Sequence[object], ahora: datetime
+    ) -> None:
+        self.incidentes.append((alerta_id, list(pasos), ahora))
 
     def bloquear_ip(self, ip: str, hasta: datetime, motivo: str) -> None:
         if self.fallar_accion == ACCION_BLOQUEAR_IP:
@@ -719,3 +733,51 @@ def test_bloqueo_corto_expirado_vuelve_a_alertar():
     assert len(hallazgos) == 1
     assert len(repo.alertas) == 2
     assert repo.bloqueos["127.0.0.2"] == despues + timedelta(minutes=5)
+
+
+# --- Playbook SOAR (ADR-0013) -------------------------------------------------
+
+
+def test_detectar_abre_un_incidente_con_los_pasos_del_playbook():
+    repo = RepositorioFalso(
+        logs=[fila_log(segundos_atras=indice) for indice in range(10)],
+    )
+
+    detectar(repo, AHORA, IPS_PERMITIDAS)
+
+    ((alerta_id, pasos, ts),) = repo.incidentes
+    assert alerta_id == 1
+    assert ts == AHORA
+    assert [paso.paso for paso in pasos] == [
+        "contener",
+        "evidencia",
+        "notificar",
+        "atencion",
+        "cierre",
+    ]
+    assert pasos[0].detalle == f"IP 127.0.0.2 bloqueada {BLOQUEO_MINUTOS} min en la API"
+    assert [paso.estado for paso in pasos] == ["ok", "ok", "ok", "pendiente", "pendiente"]
+
+
+def test_detectar_no_deja_incidente_si_falla_la_contencion():
+    repo = RepositorioFalso(
+        logs=[fila_log(segundos_atras=indice) for indice in range(10)],
+    )
+    repo.fallar_accion = ACCION_BLOQUEAR_IP
+
+    detectar(repo, AHORA, IPS_PERMITIDAS)
+
+    assert repo.alertas == []
+    assert repo.incidentes == []
+
+
+def test_repositorio_registra_el_incidente_y_sus_pasos(monkeypatch):
+    conexion = _ConexionFalsa()
+    monkeypatch.setattr(modulo_detector.psycopg, "connect", lambda *_a, **_k: conexion)
+
+    pasos = modulo_detector.pasos_playbook(hallazgo_falso("c"), BLOQUEO_MINUTOS)
+    with modulo_detector.RepositorioPostgres("postgresql://x") as repo:
+        repo.registrar_incidente(7, pasos, AHORA)
+
+    assert "INSERT INTO incidentes" in conexion.consultas[0]
+    assert sum("INSERT INTO incidente_pasos" in sql for sql in conexion.consultas) == 5

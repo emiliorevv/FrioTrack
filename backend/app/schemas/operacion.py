@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.db.models import Alerta, AlertaSeguridad, Lote
+from app.db.models import Alerta, AlertaSeguridad, Incidente, Lote
 from app.schemas.utils import iso
 
 
@@ -107,4 +107,50 @@ def alerta_seguridad_salida(fila: AlertaSeguridad) -> AlertaSeguridadSalida:
         ip_origen=fila.ip_origen,
         detalle=fila.detalle,
         accion=fila.accion,
+    )
+
+
+class PasoIncidenteSalida(BaseModel):
+    """Paso del playbook SOAR con su resultado."""
+
+    orden: int
+    paso: str
+    estado: str
+    detalle: str
+    ts: str | None
+
+
+class IncidenteSalida(BaseModel):
+    """Incidente de seguridad con su alerta y la línea de tiempo del playbook."""
+
+    id: int
+    playbook: str
+    estado: str
+    abierto_en: str
+    cerrado_en: str | None
+    cerrado_por: str | None
+    alerta: AlertaSeguridadSalida
+    pasos: list[PasoIncidenteSalida]
+
+
+def incidente_salida(incidente: Incidente) -> IncidenteSalida:
+    """Objeto de incidente del contrato, sin atributos ORM."""
+    return IncidenteSalida(
+        id=incidente.id,
+        playbook=incidente.playbook,
+        estado=incidente.estado,
+        abierto_en=iso(incidente.abierto_en),
+        cerrado_en=iso(incidente.cerrado_en),
+        cerrado_por=incidente.cerrado_por,
+        alerta=alerta_seguridad_salida(incidente.alerta),
+        pasos=[
+            PasoIncidenteSalida(
+                orden=paso.orden,
+                paso=paso.paso,
+                estado=paso.estado,
+                detalle=paso.detalle,
+                ts=iso(paso.ts),
+            )
+            for paso in sorted(incidente.pasos, key=lambda p: p.orden)
+        ],
     )

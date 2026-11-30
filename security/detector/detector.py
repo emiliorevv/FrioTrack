@@ -135,7 +135,11 @@ class Repositorio(Protocol):
 
     def transaccion(self) -> AbstractContextManager[None]: ...
 
-    def registrar_alerta(self, hallazgo: Hallazgo, ahora: datetime) -> None: ...
+    def registrar_alerta(self, hallazgo: Hallazgo, ahora: datetime) -> int: ...
+
+    def registrar_incidente(
+        self, alerta_id: int, pasos: Sequence[Any], ahora: datetime
+    ) -> None: ...
 
     def bloquear_ip(self, ip: str, hasta: datetime, motivo: str) -> None: ...
 
@@ -415,8 +419,13 @@ def detectar(
                 # Una sola transacción: si la acción falla, la alerta se revierte
                 # y el dedupe no la salta en el próximo ciclo.
                 with repo.transaccion():
-                    repo.registrar_alerta(hallazgo, ahora)
+                    alerta_id = repo.registrar_alerta(hallazgo, ahora)
                     _ejecutar_accion(repo, hallazgo, ahora, bloqueo_minutos)
+                    # Playbook SOAR (ADR-0013): la contención ya pasó; se abre el
+                    # incidente con sus pasos en la misma transacción.
+                    repo.registrar_incidente(
+                        alerta_id, pasos_playbook(hallazgo, bloqueo_minutos), ahora
+                    )
             except Exception:
                 logger.exception(
                     "Falló la acción %s de %s (%s); se revierte la alerta y se reintenta",
@@ -428,6 +437,22 @@ def detectar(
             _log_respuesta(hallazgo, ahora, bloqueo_minutos)
         atendidos.append(hallazgo)
     return atendidos
+
+
+def _soar() -> Any:
+    """`app.soar` del backend: la misma definición del playbook que usa la API."""
+    ruta = str(RUTA_BACKEND)
+    if ruta not in sys.path:
+        sys.path.insert(0, ruta)
+    from app import soar
+
+    return soar
+
+
+def pasos_playbook(hallazgo: Hallazgo, bloqueo_minutos: int) -> list[Any]:
+    """Pasos iniciales del incidente de `hallazgo` (ver `app.soar.pasos_iniciales`)."""
+    detalle = {**hallazgo.detalle, "bloqueo_min": bloqueo_minutos}
+    return _soar().pasos_iniciales(hallazgo.accion, hallazgo.ip_origen, detalle)
 
 
 def _ejecutar_accion(
@@ -576,13 +601,14 @@ class RepositorioPostgres:
     def transaccion(self) -> AbstractContextManager[None]:
         return self.conexion.transaction()
 
-    def registrar_alerta(self, hallazgo: Hallazgo, ahora: datetime) -> None:
+    def registrar_alerta(self, hallazgo: Hallazgo, ahora: datetime) -> int:
         with self.conexion.cursor() as cursor:
             cursor.execute(
                 """
                 INSERT INTO alertas_seguridad
                     (regla_id, regla, severidad, ts, ip_origen, detalle, accion)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
                 """,
                 (
                     hallazgo.regla_id,
@@ -594,6 +620,38 @@ class RepositorioPostgres:
                     hallazgo.accion,
                 ),
             )
+            return int(cursor.fetchone()[0])
+
+    def registrar_incidente(
+        self, alerta_id: int, pasos: Sequence[Any], ahora: datetime
+    ) -> None:
+        soar = _soar()
+        with self.conexion.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO incidentes (alerta_id, playbook, estado, abierto_en)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id
+                """,
+                (alerta_id, soar.PLAYBOOK, soar.INCIDENTE_ABIERTO, ahora),
+            )
+            incidente_id = int(cursor.fetchone()[0])
+            for paso in pasos:
+                cursor.execute(
+                    """
+                    INSERT INTO incidente_pasos
+                        (incidente_id, orden, paso, estado, detalle, ts)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        incidente_id,
+                        paso.orden,
+                        paso.paso,
+                        paso.estado,
+                        paso.detalle,
+                        None if paso.estado == soar.ESTADO_PENDIENTE else ahora,
+                    ),
+                )
 
     def bloquear_ip(self, ip: str, hasta: datetime, motivo: str) -> None:
         # ON CONFLICT extiende el bloqueo si la IP ya estaba bloqueada.
