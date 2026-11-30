@@ -117,6 +117,8 @@ que marca `merma` y `merma_en` sin borrar la fila. Un lote en `merma` **no se
 elimina ni se modifica** (`409`): es historial y alimenta los KPIs de merma. Los
 lotes `ok`/`en_riesgo` sí se pueden editar y borrar.
 
+Columnas del envío al ERP simulado (ADR-0012, migración 0006): `erp_estado` (`text` null: `pendiente`, `enviado` o `error`), `erp_referencia` (`text` null, folio de la orden de compra), `erp_intentos` (`int`, default 0, máximo 10) y `erp_sincronizado_en` (`timestamptz` null). Funcionan como outbox: el tick del cron manda los pendientes. Las tablas del ERP (`erp_ajustes_inventario`, `erp_ordenes_compra`) las crea `erp-sim/` y las migraciones del backend las ignoran.
+
 ### `alertas`
 | Columna | Tipo | Notas |
 |---|---|---|

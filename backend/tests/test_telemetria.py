@@ -633,6 +633,8 @@ def test_servicio_publica_alerta_abierta_y_lote_actualizado(monkeypatch):
         "caducidad": "2026-11-20",
         "estado": "en_riesgo",
         "merma_en": None,
+        "erp_estado": None,
+        "erp_referencia": None,
     }
 
 

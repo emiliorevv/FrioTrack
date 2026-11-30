@@ -1,0 +1,5 @@
+# Mini ERP simulado (ADR-0012). Mismas versiones que el backend.
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.8
+psycopg[binary]==3.3.9

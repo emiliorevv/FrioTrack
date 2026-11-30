@@ -55,6 +55,9 @@ class LoteSalida(BaseModel):
     caducidad: str | None
     estado: str
     merma_en: str | None
+    # Envío de la merma al ERP (ADR-0012); null si no aplica.
+    erp_estado: str | None = None
+    erp_referencia: str | None = None
 
 
 def lote_salida(lote: Lote) -> LoteSalida:
@@ -69,6 +72,8 @@ def lote_salida(lote: Lote) -> LoteSalida:
         caducidad=iso(lote.caducidad),
         estado=lote.estado,
         merma_en=iso(lote.merma_en),
+        erp_estado=lote.erp_estado,
+        erp_referencia=lote.erp_referencia,
     )
 
 

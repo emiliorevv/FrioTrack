@@ -545,6 +545,8 @@ def test_lotes_sin_filtros_devuelve_todos_en_orden(mundo):
         "caducidad": "2026-11-20",
         "estado": "en_riesgo",
         "merma_en": None,
+        "erp_estado": None,
+        "erp_referencia": None,
     }
     assert all(isinstance(lote["cantidad"], float) for lote in lotes)
     assert all(isinstance(lote["costo_total_mxn"], float) for lote in lotes)

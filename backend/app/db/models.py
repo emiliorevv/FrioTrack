@@ -125,6 +125,12 @@ class Lote(Base):
     caducidad: Mapped[date] = mapped_column(Date)
     estado: Mapped[str] = mapped_column(Text, default="ok")
     merma_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Envío de la merma al ERP simulado (ADR-0012): `pendiente`, `enviado` o
+    # `error`; null si la merma no se manda (ERP apagado o lote sin merma).
+    erp_estado: Mapped[str | None] = mapped_column(Text)
+    erp_referencia: Mapped[str | None] = mapped_column(Text)
+    erp_intentos: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    erp_sincronizado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     camara: Mapped[Camara] = relationship(back_populates="lotes")
 

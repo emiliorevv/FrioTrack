@@ -1,6 +1,7 @@
 """Endpoint del tick que dispara el Cloudflare Worker cada minuto."""
 
 import hmac
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -10,7 +11,10 @@ from app.config import get_settings
 from app.core.auth import token_bearer
 from app.db.session import get_db
 from app.schemas.simulador import TickOut
+from app.services.erp_sync import sincronizar_mermas
 from app.services.tick import SENSOR_CRON, ejecutar_tick
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/simulador", tags=["simulador"])
 
@@ -53,4 +57,10 @@ def ejecutar_tick_cron(
     request.state.sujeto = SENSOR_CRON
     _validar_token(authorization)
     lecturas, saltadas = ejecutar_tick(session)
+    # Outbox de mermas (ADR-0012): el cron también reintenta los envíos al ERP.
+    try:
+        sincronizar_mermas(session)
+    except Exception:
+        session.rollback()
+        logger.exception("Falló el envío de mermas al ERP; se reintenta en el siguiente tick")
     return TickOut(lecturas=lecturas, saltadas=saltadas)

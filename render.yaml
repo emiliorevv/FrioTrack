@@ -85,3 +85,31 @@ services:
         sync: false
       - key: TELEFONO_JEFE
         sync: false
+
+      # Mini ERP simulado (ADR-0012). URL pública del servicio friotrack-erp
+      # (sin slash final) y el mismo secreto que tiene ese servicio. Si falta
+      # alguno, la integración queda apagada y las mermas no se envían.
+      - key: ERP_URL
+        sync: false
+      - key: ERP_WEBHOOK_SECRET
+        sync: false
+
+  # Mini ERP simulado: recibe las mermas por webhook firmado (ADR-0012).
+  - type: web
+    name: friotrack-erp
+    runtime: python
+    rootDir: erp-sim
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn erp:create_app --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.7"
+      # Puede ser la misma base de Supabase: el ERP solo crea tablas erp_* y
+      # las migraciones del backend las ignoran.
+      - key: DATABASE_URL
+        sync: false
+      # Genéralo con `openssl rand -hex 32` y pega el mismo en la API.
+      - key: ERP_WEBHOOK_SECRET
+        sync: false

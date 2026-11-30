@@ -25,10 +25,17 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def _incluir_nombre(nombre: str | None, tipo: str, _padre: dict[str, Any]) -> bool:
+    """Ignora las tablas `erp_*`: son del ERP simulado (`erp-sim/`), que puede
+    compartir la base de Supabase y crea sus propias tablas (ADR-0012)."""
+    return not (tipo == "table" and nombre is not None and nombre.startswith("erp_"))
+
+
 def _opciones() -> dict[str, Any]:
     """Opciones comunes de conexión y autogenerate."""
     return {
         "target_metadata": target_metadata,
+        "include_name": _incluir_nombre,
         # Detecta cambios de tipo en las columnas.
         "compare_type": True,
         # Sin compare_server_default: los defaults viven en Python y compararlos
