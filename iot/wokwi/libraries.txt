@@ -1,0 +1,5 @@
+# Librerías que Wokwi instala para el sketch
+OneWire
+DallasTemperature
+DHT sensor library
+ArduinoJson
