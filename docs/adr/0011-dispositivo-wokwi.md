@@ -18,6 +18,8 @@ Una de las cinco cámaras (pescados, `S-PES-01`) la mide un **ESP32 simulado en 
 | Solo el simulador Python | Ya funciona | No representa un dispositivo físico; la rúbrica pide simulación de hardware |
 
 ## Consecuencias
-- El sensor `S-PES-01` usa un token propio que se pega como constante en el firmware de Wokwi (es un token de demo, se rota al terminar).
-- Si el ESP32 no está corriendo, esa cámara no recibe lecturas del cron para que no se mezclen dos fuentes; el simulador la cubre solo si se pide.
+- El ESP32 usa un **sensor propio** que se da de alta en Configuración del dashboard (`POST /api/sensores` en la cámara de pescados). Su token se muestra una sola vez y se pega en el firmware. Como el proyecto de Wokwi es público, ese token se rota (`POST /api/sensores/{id}/rotar-token`) después de la defensa.
+- El cron ya no pisa una cámara que recibió una lectura real en los últimos 2 minutos, así que mientras el ESP32 corre, la cámara de pescados solo muestra sus datos. Si se apaga, el cron la vuelve a cubrir.
+- La regla Sigma de token desde IP desconocida (ADR-0007) va a marcar al ESP32, porque Wokwi sale a internet por su propio gateway. Antes de la demo se agrega esa IP a `IPS_RESTAURANTE`. En la memoria se cuenta como evidencia de Zero Trust: un dispositivo nuevo no se acepta hasta que se registra su origen.
+- La lectura exige `ts` con zona horaria, así que el firmware sincroniza la hora por NTP al arrancar.
 - El firmware guarda hasta 20 lecturas en un buffer si falla la red y las reenvía al reconectar.
